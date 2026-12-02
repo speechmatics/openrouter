@@ -6,10 +6,8 @@ The model feed OpenRouter polls to list Speechmatics batch speech-to-text on its
 
 | ID | Languages and options |
 |---|---|
-| `enhanced` | All Speechmatics language packs, plus `auto`. `domain` accepts `bilingual-en` and `medical` |
-| `standard` | All Speechmatics language packs, plus `auto`. `domain` accepts `bilingual-en` |
-| `melia-1` | `multi` only |
-| `oak-1` | `multi` only |
+| `melia-1` | `multi` only. `output_locale` passthrough |
+| `oak-1` | `multi` only. `output_locale` passthrough |
 
 Each model appears once per region, with the same `id` and a different `deployment_region`:
 
@@ -21,34 +19,28 @@ Each model appears once per region, with the same `id` and a different `deployme
 
 ## Before launch
 
-- [ ] Replace every `"cost_usd": "TBD"` with the agreed per-second price. Until then every document fails the schema.
+- [ ] Get Commercial to sign off the prices. `cost_usd` is set to the batch base rates from speechmatics.com/pricing (2026-12-01), divided by 3,600 to give a per-second rate.
 - [ ] Get the `description` text right. OpenRouter only reads it when a model is first staged.
 - [ ] Host the file and confirm with OpenRouter the URL they poll. Their docs describe a `/v1/models` endpoint.
 - [ ] Pass the **Schema validator** tab in the OpenRouter provider dashboard. OpenRouter drops any document that fails the schema.
 - [ ] Confirm with OpenRouter:
   - [ ] that they bill transcription per second. Non-token pricing units can be ignored with an `unsupported_pricing_entry` warning.
   - [ ] the `deployment_region` values, and whether they will route each region to its base URL
-  - [ ] that their staff will create the four models. Bare ids aren't created automatically.
+  - [ ] that their staff will create the two models. Bare ids aren't created automatically.
   - [ ] how they call our async jobs API within their 60-second upstream timeout
   - [ ] how each `id` maps to `transcription_config.model`
-  - [ ] that their `language` parameter, documented as ISO-639-1, passes through our non-ISO-639-1 codes (`cmn`, `yue`, `ar_en`, `cmn_en_ms_ta`, `multi` and the other combined packs)
+  - [ ] how their `language` parameter, documented as ISO-639-1, maps to `multi`. Both models accept only `multi`, so a request with `en` or `auto` needs mapping, not passing through.
 - [ ] Set `is_ready: true`. Speech-to-text endpoints then stay hidden until OpenRouter staff unhide them.
 
 ## Making changes
 
 - **Prices:** `cost_usd` is a numeric string in USD per second of audio. A first price, or a change to an existing price, applies automatically. Adding or removing a price entry waits for OpenRouter review.
 - **Pausing or removing a model:** set `is_ready: false`. Deleting the entry won't take a transcription model offline. OpenRouter deletes an endpoint that stays hidden for 30 days.
-- **Options:** `passthrough_parameters` lists the only `provider.options` OpenRouter forwards to us, and changes to it are reviewed. OpenRouter doesn't enforce the limits declared there yet, so `additional_vocab` can receive up to the API's 20,000-item limit despite the 1,000 declared.
+- **Options:** `passthrough_parameters` lists the only `provider.options` OpenRouter forwards to us, and changes to it are reviewed.
 - **Regions:** add one document per model with the new `deployment_region`, plus a row in the table above. Agree it with OpenRouter first.
 
 ## Integration notes
 
-- `domain` maps to `transcription_config.domain`. Spanish & English bilingual is `language: "es"` with `domain: "bilingual-en"`. `domain: "medical"` selects Enhanced Medical, which falls back to Enhanced for languages it doesn't cover.
-- Speechmatics rejects jobs that set `output_locale` with `language: auto`.
+- Melia 1 and Oak 1 reject `language: "auto"`. Always send `"multi"`.
+- Neither model supports `additional_vocab` (custom dictionary) yet, so OpenRouter's `keyterms` has nothing to map to.
 - OpenRouter accepts `webm` audio, which Speechmatics doesn't list as supported.
-
-## Owners
-
-- Integration: Forward Deployed Engineering
-- Pricing: Commercial
-- Tracking: [INTEGR8-69](https://speechmatics.atlassian.net/browse/INTEGR8-69)
